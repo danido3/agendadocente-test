@@ -23,7 +23,7 @@ function fingerprint(s){return JSON.stringify(canonical([s.entries,s.personaliza
 function autoMessage(s){autoStatus.textContent=s}
 function autoUI(){autoButton.hidden=!currentUser;resolveButton.hidden=!currentUser||autoEnabled;autoButton.textContent=autoEnabled?'Disattiva sincronizzazione automatica':'Attiva sincronizzazione automatica';cloudUpload.disabled=autoEnabled;cloudDownload.disabled=autoEnabled}
 function stopAuto(reason){if(autoStop){autoStop();autoStop=null}if(autoTimer)clearTimeout(autoTimer);autoTimer=null;autoEnabled=false;autoBusy=false;autoDirty=false;autoConflict=false;autoUser=null;autoHash=null;autoUI();if(reason)autoMessage(reason)}
-let currentUser=null;const cloudPath=()=>doc(db,'users',currentUser.uid,'data','agenda');
+let currentUser=null;const cloudPath=()=>doc(db,'users',currentUser.uid,'data','agenda-test');
 function cloudMessage(t){cloudStatus.textContent=t}
 
 function message(s){status.textContent=s}
@@ -33,7 +33,7 @@ onAuthStateChanged(auth,user=>{
   cloudMessage(user?'Cloud pronto per trasferimenti manuali. Nessuna sincronizzazione automatica.':'Accedi per trasferire i dati.');
   message(user?'Connesso come '+(user.email||user.displayName||'utente Google')+'.':'Non connesso. I dati continuano a essere salvati soltanto su questo dispositivo.');
   autoUI();
-  if(user&&localStorage.getItem('agenda-ipia-autosync-uid')===user.uid&&!autoEnabled)startAuto(false);
+  if(user&&localStorage.getItem('agenda-ipia-test-autosync-uid')===user.uid&&!autoEnabled)startAuto(false);
 },err=>message('Impossibile verificare l’accesso: '+err.message));
 login.addEventListener('click',async()=>{
   login.disabled=true;message('Apertura accesso Google…');
@@ -80,7 +80,7 @@ function conflict(){
  autoConflict=true;autoEnabled=false;
  if(autoStop){autoStop();autoStop=null}
  if(autoTimer)clearTimeout(autoTimer);
- autoTimer=null;localStorage.removeItem('agenda-ipia-autosync-uid');
+ autoTimer=null;localStorage.removeItem('agenda-ipia-test-autosync-uid');
  autoUI();autoMessage('⚠️ Modifiche diverse su due dispositivi. Nessun dato è stato sovrascritto. Esporta un backup locale, poi scegli manualmente quale versione conservare.');
 }
 async function startAuto(interactive){
@@ -89,28 +89,28 @@ async function startAuto(interactive){
  const user=currentUser,uid=user.uid;
  autoMessage('Controllo dati cloud e locali…');
  try{
-  const remote=await getDocFromServer(doc(db,'users',uid,'data','agenda'));
+  const remote=await getDocFromServer(doc(db,'users',uid,'data','agenda-test'));
   if(auth.currentUser?.uid!==uid)return;
   const local=window.agendaCloudExport(),localHash=fingerprint(local);
   let payload=remote.exists()?remote.data():null;
   if(!payload){
-   if(!interactive){autoMessage('Cloud vuoto: attivazione sospesa.');localStorage.removeItem('agenda-ipia-autosync-uid');return}
+   if(!interactive){autoMessage('Cloud vuoto: attivazione sospesa.');localStorage.removeItem('agenda-ipia-test-autosync-uid');return}
    if(!confirm('Il cloud è vuoto. Caricare la copia locale e attivare la sincronizzazione automatica?')){autoMessage('Attivazione annullata.');return}
-   await setDoc(doc(db,'users',uid,'data','agenda'),{snapshot:local,revision:1,updatedAt:serverTimestamp(),schema:1});
+   await setDoc(doc(db,'users',uid,'data','agenda-test'),{snapshot:local,revision:1,updatedAt:serverTimestamp(),schema:1});
    payload={snapshot:local,revision:1,schema:1};
   }
   if(payload.schema!==1||!payload.snapshot)throw Error('Archivio cloud non valido');
   const remoteHash=fingerprint(payload.snapshot);
   if(localHash!==remoteHash){
    // La prima attivazione può scegliere il cloud. Nei successivi avvii, non sovrascrivere modifiche locali impreviste.
-   if(!interactive){localStorage.removeItem('agenda-ipia-autosync-uid');autoMessage('Dati locali diversi dal cloud: sincronizzazione sospesa per sicurezza. Controlla i dati e riattiva manualmente.');return}
+   if(!interactive){localStorage.removeItem('agenda-ipia-test-autosync-uid');autoMessage('Dati locali diversi dal cloud: sincronizzazione sospesa per sicurezza. Controlla i dati e riattiva manualmente.');return}
    if(!confirm('I dati locali sono diversi da quelli cloud. Per attivare la sincronizzazione bisogna SCARICARE la versione cloud, sostituendo i dati locali. Verrà creata una copia di sicurezza. Continuare?')){autoMessage('Attivazione annullata: nessun dato cambiato.');return}
    window.agendaCloudImport(payload.snapshot);
   }
   autoUser=uid;autoRevision=Number(payload.revision)||0;autoHash=remoteHash;
-  autoDirty=false;autoConflict=false;autoEnabled=true;resolveButton.hidden=true;resolvePanel.replaceChildren();localStorage.setItem('agenda-ipia-autosync-uid',uid);autoUI();
+  autoDirty=false;autoConflict=false;autoEnabled=true;resolveButton.hidden=true;resolvePanel.replaceChildren();localStorage.setItem('agenda-ipia-test-autosync-uid',uid);autoUI();
   autoMessage('Sincronizzazione automatica attiva · dati aggiornati.');
-  autoStop=onSnapshot(doc(db,'users',uid,'data','agenda'),{includeMetadataChanges:true},snap=>{
+  autoStop=onSnapshot(doc(db,'users',uid,'data','agenda-test'),{includeMetadataChanges:true},snap=>{
    if(!autoEnabled||autoUser!==uid||!snap.exists()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
    const v=snap.data();if(v.schema!==1||!v.snapshot){conflict();return}
    const nextHash=fingerprint(v.snapshot),nextRev=Number(v.revision)||0;
@@ -132,7 +132,7 @@ async function uploadAuto(){
  autoBusy=true;const uid=autoUser;
  try{
   const local=window.agendaCloudExport(),hash=fingerprint(local);
-  const ref=doc(db,'users',uid,'data','agenda');
+  const ref=doc(db,'users',uid,'data','agenda-test');
   const rev=await runTransaction(db,async tx=>{
    const existing=await tx.get(ref);
    const v=existing.exists()?existing.data():null;
@@ -168,7 +168,7 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 autoButton.addEventListener('click',()=>{
- if(autoEnabled){localStorage.removeItem('agenda-ipia-autosync-uid');stopAuto('Sincronizzazione automatica disattivata.');}
+ if(autoEnabled){localStorage.removeItem('agenda-ipia-test-autosync-uid');stopAuto('Sincronizzazione automatica disattivata.');}
  else startAuto(true);
 });
 
@@ -194,7 +194,7 @@ async function inspectConflict(){
  if(!currentUser||autoEnabled)return;
  resolvePanel.replaceChildren();resolveButton.disabled=true;
  try{
-  const uid=currentUser.uid,remote=await getDocFromServer(doc(db,'users',uid,'data','agenda'));
+  const uid=currentUser.uid,remote=await getDocFromServer(doc(db,'users',uid,'data','agenda-test'));
   if(!remote.exists())throw Error('Non ci sono dati cloud da confrontare');
   const payload=remote.data(),cloud=payload.snapshot,local=window.agendaCloudExport();
   if(!cloud||cloud.schema!==1||!Array.isArray(cloud.entries)||!Array.isArray(local.entries))throw Error('Archivio non valido');
@@ -218,7 +218,7 @@ async function inspectConflict(){
     const merged={...local,entries:[...choices.values()].map(fn=>fn()),personalization:cfg(),closures:cls()};
     // Verifica il risultato prima di qualsiasi scrittura.
     if(new Blob([JSON.stringify(merged)]).size>800000)throw Error('Archivio troppo grande per Firestore');
-    const ref=doc(db,'users',uid,'data','agenda');
+    const ref=doc(db,'users',uid,'data','agenda-test');
     await runTransaction(db,async tx=>{
      const latest=await tx.get(ref),v=latest.exists()?latest.data():null;
      if(!v||stable(v.snapshot)!==stable(cloud)||Number(v.revision||0)!==Number(payload.revision||0))throw Error('Il cloud è cambiato durante il confronto. Ripeti il confronto prima di salvare.');
